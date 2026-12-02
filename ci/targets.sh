@@ -20,14 +20,18 @@ expected_fail_for() {
     esac
 }
 
-# BlackArch bootstrap — needed for many pacman package names.
+# BlackArch bootstrap — needed for many pacman package names. The retry covers
+# running strap.sh, not just downloading it: strap.sh itself fetches the
+# blackarch.org mirror list, which fails intermittently. Re-running is safe
+# (it only writes pacman.conf once the mirror fetch has succeeded).
 _blackarch_strap='
   pacman -Sy --noconfirm --needed archlinux-keyring curl
   for i in 1 2 3; do
-    curl -fsSL https://blackarch.org/strap.sh -o /tmp/strap.sh && break
-    echo "strap.sh download retry $i"; sleep 5
+    curl -fsSL https://blackarch.org/strap.sh -o /tmp/strap.sh \
+      && chmod +x /tmp/strap.sh && /tmp/strap.sh && break
+    [ "$i" -eq 3 ] && { echo "BlackArch bootstrap failed after 3 attempts"; exit 1; }
+    echo "BlackArch bootstrap retry $i"; sleep 15
   done
-  chmod +x /tmp/strap.sh && /tmp/strap.sh
   pacman -Sy --noconfirm
 '
 
@@ -44,7 +48,7 @@ run_in_target() {
             ;;
         fedora)
             image="fedora:latest"
-            setup="dnf install -y gawk git golang rubygems ruby-devel curl pipx findutils gcc gcc-c++ python3-devel cargo cmake libcurl-devel libpcap-devel libusb1-devel libnetfilter_queue-devel"
+            setup="dnf install -y gawk git golang rubygems ruby-devel curl pipx findutils gcc gcc-c++ python3-devel cargo cmake libcurl-devel libpcap-devel libusb1-devel libnetfilter_queue-devel libxml2-devel libxslt-devel"
             ;;
         arch)
             image="archlinux:latest"
